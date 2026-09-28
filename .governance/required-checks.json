@@ -1,5 +1,5 @@
 {
-  "repository": "unresolved/adopter",
+  "repository": "semcod/fixos-native",
   "requiredChecks": [
     {
       "name": "governance / remote lifecycle",

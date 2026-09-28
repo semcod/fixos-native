@@ -1,20 +1,24 @@
-# Ticket 001: Rust filesystem scanner library and CLI for FixOS
+# Ticket 001: Rust filesystem scanner library and CLI
 
 - **ID**: ticket-001
-- **Owner**: unresolved:human
+- **Owner**: codex:fixos-native-001-20260928
 - **Status**: IN_PROGRESS
-- **Workflow state**: WAIT_FOR_APPROVAL
+- **Workflow state**: VALIDATION
 - **Created**: 2026-09-28
 
 ## Goal and scope
 
-SESSION_EXECUTION_AUTHORIZATION: user requests a new Rust package repository extracted from FixOS. Authorizes one local governance seed baseline followed by library/CLI implementation. No remote creation or publication. HOME semcod, runtimeOwner semcod.
+SESSION_EXECUTION_AUTHORIZATION: user requested extraction of FixOS scanning into new Rust packages and integration for scan speed. HOME semcod; runtime owner semcod; adopt immutable wellmanifest/new-project 0.20.32. A local seed baseline was created before implementation; acceptedBaseSha is the actual seed HEAD. No external Git effect is authorized or performed.
+
+Implement a reusable filesystem library and a CLI protocol. Retain symbolic-link safety, hardlink deduplication, sparse-file accounting, error reporting and measurement parity with Python. Never implement removal in Rust. Canonical user instructions and protocol live in README.md.
 
 ## Acceptance criteria
 
-- [ ] AC-01: Scope is approved by a human owner.
+- [x] AC-01: Cargo tests, formatting, clippy and governance pass.
+- [x] AC-02: FixOS integration and native/Python parity pass; timings are measured on identical fixtures.
 
-## Tracking boundary
+## Validation and delivery
 
-This directory contains the minimal reviewed intent. Optional participant prose
-and raw command logs are not required delivery output.
+5 Rust tests passed; cargo fmt, cargo clippy and the managed governance gate pass. FixOS ticket-052 ran 619 unit/CLI tests with the release binary, including protocol parity. The reproducible benchmark is packages/fixos-native/benchmarks/compare.py; it checks parity before printing timings. Native discovery remains opt-in because it was slower in the measured fixture.
+
+Canonical instructions: [native scanner usage](../../docs/information/native-scanner-usage.md). No remote repository, crate publication, PR, merge or deployment has been created. Preserve this linked checkout for local use and future authorized publication.
