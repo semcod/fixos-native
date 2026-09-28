@@ -1,0 +1,9 @@
+[package]
+name = "fixos-native"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+fixos-fs = { path = "../fixos-fs", version = "=0.1.0" }

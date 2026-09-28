@@ -10,13 +10,21 @@
   },
   "allowedPaths": [
     "project/ticket-001/**",
+    "project/TICKETS.md",
     "TODO.md",
-    "project/TICKETS.md"
+    "Cargo.toml",
+    "Cargo.lock",
+    "packages/**",
+    "README.md",
+    "docs/**",
+    ".governance/required-checks.json"
   ],
   "forbiddenPaths": [
     "project/ticket-*/user-*.md"
   ],
-  "stacks": [],
+  "stacks": [
+    "rust"
+  ],
   "dependsOn": [],
   "conflictsWith": [],
   "integrationTicket": null,
@@ -27,6 +35,75 @@
     "adopt": [
       "wellmanifest/new-project",
       "wellmanifest/worktrees"
+    ]
+  },
+  "delivery": {
+    "acceptedBaseSha": "6ef05e5721f7d481a8d45993cfa19dec84cb24dd",
+    "targetBranch": "main",
+    "outcome": "Two Rust packages: fixos-fs read-only tree measurement/project discovery and fixos-native CLI, integrated via fixos-scan/v1 JSON in FixOS ticket-052.",
+    "nonGoals": [
+      "No deletion authority in Rust",
+      "No remote creation, crate publishing, push or deployment"
+    ],
+    "complexity": "L",
+    "estimatedMinutes": 90,
+    "budgets": {
+      "maxImplementationFiles": 15,
+      "maxAffectedComponents": 3,
+      "maxPublicInterfaceChanges": 2,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Dependency-free Rust library and CLI with stable JSON output. Iterative traversal, no symlink following, inode deduplication and allocated bytes on Unix. Extract discovery/measurement from FixOS project_scanner and native_scan; retain parity fallback.",
+      "components": [
+        {
+          "name": "workspace",
+          "paths": [
+            "Cargo.toml",
+            "Cargo.lock",
+            ".governance/required-checks.json",
+            "README.md",
+            "docs/**"
+          ]
+        },
+        {
+          "name": "library",
+          "paths": [
+            "packages/fixos-fs/**"
+          ]
+        },
+        {
+          "name": "cli",
+          "paths": [
+            "packages/fixos-native/**"
+          ]
+        }
+      ],
+      "responsibilityChanges": true,
+      "interfaceChanges": [
+        "fixos-fs measure/discover APIs",
+        "fixos-native measure/discover JSON CLI"
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Remove optional scanner executable; FixOS retains Python backend."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "cargo test --workspace",
+          "cargo clippy --workspace -- -D warnings",
+          "./project/governance-check.sh"
+        ],
+        "evidence": "Local test receipts and FixOS parity/benchmark output"
+      }
     ]
   }
 }
