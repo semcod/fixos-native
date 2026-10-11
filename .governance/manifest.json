@@ -85,6 +85,7 @@
           ".governance/ticket-allocation.json",
           ".subactor/manifest.json",
           "AGENTS.md",
+          "LICENSE*",
           "VERSION",
           "package.json",
           "pyproject.toml",
