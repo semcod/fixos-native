@@ -96,6 +96,15 @@ prevent duplicate hardlink accounting. A filesystem boundary is an error.
 and `errors`. Depth is 0–64. Invalid invocation exits 2. Filesystem observation
 errors are returned in JSON and must exclude destructive follow-up.
 
+`capabilities` prints `protocol`, `version`, and supported `commands`.
+`batch-measure PATHS...` measures multiple roots under `measurements`.
+`scan-dir PATH [MIN_BYTES] [EXCLUDE_CSV]` scans direct non-symlink child
+directories descending by bytes and retains directories carrying errors.
+`large-files MIN_BYTES LIMIT MAX_ENTRIES TIMEOUT_MS ROOTS...` performs a bounded
+read-only large-file inventory (`logical_bytes > MIN_BYTES`) on the same
+filesystem per root without following symlinks, surfacing `budget_exhausted`,
+`errors`, `error_samples`, `non_utf8`, hardlink aliases, and `complete`.
+
 Reproduce the benchmark from a FixOS checkout containing ticket-052:
 
 ```sh

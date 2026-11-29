@@ -4,11 +4,11 @@ version = 3
 
 [[package]]
 name = "fixos-fs"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "fixos-native"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fixos-fs",
 ]
