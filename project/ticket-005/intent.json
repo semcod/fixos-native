@@ -1,0 +1,116 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-005",
+  "summary": "Add bounded large-file scanner, batch-measure, scan-dir, and capabilities CLI",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-005/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "Cargo.lock",
+    "Cargo.toml",
+    "README.md",
+    "VERSION",
+    "docs/**",
+    "packages/**"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [
+    "rust"
+  ],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "placement": {
+    "home": "semcod",
+    "shape": "runtime_service",
+    "runtimeOwner": "semcod",
+    "adopt": [
+      "wellmanifest/new-project",
+      "wellmanifest/worktrees"
+    ]
+  },
+  "delivery": {
+    "acceptedBaseSha": "b196e923729f0f95de785f4e87cda6e9bbe8b868",
+    "targetBranch": "main",
+    "outcome": "Release fixos-fs and fixos-native 0.2.0 with capabilities, batch-measure, scan-dir, and bounded read-only large-files inventory under fixos-scan/v1 while preserving retained WIP stash and zero deletion authority.",
+    "nonGoals": [
+      "No deletion or shell execution in Rust",
+      "No runtime crate dependencies"
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 45,
+    "budgets": {
+      "maxImplementationFiles": 8,
+      "maxAffectedComponents": 3,
+      "maxPublicInterfaceChanges": 2,
+      "maxRuntimeDependencies": 0
+    },
+    "runtimeDependencies": [],
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep dependency-free Rust workspace with additive fixos-scan/v1 commands and explicit partial/complete status on error or budget exhaustion.",
+      "components": [
+        {
+          "name": "workspace",
+          "paths": [
+            "VERSION",
+            "Cargo.toml",
+            "Cargo.lock",
+            "README.md",
+            "docs/**"
+          ]
+        },
+        {
+          "name": "library",
+          "paths": [
+            "packages/fixos-fs/**"
+          ]
+        },
+        {
+          "name": "cli",
+          "paths": [
+            "packages/fixos-native/**"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "fixos-fs measure_batch, scan_dir, and large_files APIs",
+        "fixos-native capabilities, batch-measure, scan-dir, and large-files commands"
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert PR and keep Python backend or prior fixos-native binary."
+    },
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "cargo fmt --all -- --check",
+          "cargo clippy --workspace --all-targets -- -D warnings",
+          "cargo test --workspace"
+        ],
+        "evidence": "All unit tests pass with zero warnings covering thresholds, symlinks, hardlinks, sparse files, errors, budgets, and non-UTF8 paths."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "./project/governance-check.sh --base origin/main"
+        ],
+        "evidence": "Governance check passes with 0 errors and 0 warnings."
+      }
+    ]
+  }
+}
