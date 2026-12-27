@@ -15,14 +15,6 @@
   "coordination": {
     "integration": {
       "requiredForPaths": [
-        ".governance/manifest.base.json",
-        ".governance/manifest.json",
-        ".governance/manifest.lock.json",
-        ".governance/package-manifest.json",
-        ".governance/required-checks.json",
-        ".governance/ticket-allocation.json",
-        ".subactor/manifest.json",
-        "AGENTS.md",
         "package.json",
         "pyproject.toml",
         "go.mod",
@@ -54,6 +46,8 @@
         "ownedPaths": [
           ".governance/**",
           ".subactor/**",
+          ".gitignore",
+          "LICENSE*",
           "AGENTS.md",
           "README.md",
           "TODO.md",
@@ -77,15 +71,6 @@
       },
       "integration": {
         "ownedPaths": [
-          ".governance/manifest.base.json",
-          ".governance/manifest.json",
-          ".governance/manifest.lock.json",
-          ".governance/package-manifest.json",
-          ".governance/required-checks.json",
-          ".governance/ticket-allocation.json",
-          ".subactor/manifest.json",
-          "AGENTS.md",
-          "LICENSE*",
           "VERSION",
           "package.json",
           "pyproject.toml",
@@ -98,10 +83,7 @@
           "error/**",
           "models/**",
           "proto/**",
-          "packages/**",
-          "Cargo.lock",
-          "README.md",
-          ".gitignore"
+          "Cargo.lock"
         ]
       },
       "interfaces": {
