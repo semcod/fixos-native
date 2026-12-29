@@ -26,6 +26,10 @@
             "description": "String value to escape and quote as JSON."
           }
         }
+      },
+      "outputSchema": {
+        "type": "string",
+        "minLength": 2
       }
     },
     {
@@ -55,6 +59,41 @@
               "minLength": 1
             },
             "description": "Optional entry names to exclude from traversal."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bytes",
+          "entries",
+          "mtime_ns",
+          "atime_ns",
+          "errors"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "entries": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mtime_ns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "atime_ns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }
@@ -92,6 +131,98 @@
             "description": "Optional entry names to exclude from traversal."
           }
         }
+      },
+      "outputSchema": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "prefixItems": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "bytes",
+                "entries",
+                "mtime_ns",
+                "atime_ns",
+                "errors"
+              ],
+              "properties": {
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "entries": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "mtime_ns": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "atime_ns": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "errors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          ],
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "bytes",
+                  "entries",
+                  "mtime_ns",
+                  "atime_ns",
+                  "errors"
+                ],
+                "properties": {
+                  "bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "entries": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "mtime_ns": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "atime_ns": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "errors": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
       }
     },
     {
@@ -126,6 +257,79 @@
               "minLength": 1
             },
             "description": "Optional entry names to exclude from traversal."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entries",
+          "errors"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "path",
+                "measurement"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "measurement": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "bytes",
+                    "entries",
+                    "mtime_ns",
+                    "atime_ns",
+                    "errors"
+                  ],
+                  "properties": {
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "entries": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "mtime_ns": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "atime_ns": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }
@@ -174,6 +378,29 @@
               "minLength": 1
             },
             "description": "Optional directory names to skip during traversal."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "roots",
+          "errors"
+        ],
+        "properties": {
+          "roots": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }
@@ -225,6 +452,161 @@
             "type": "integer",
             "minimum": 1,
             "description": "Scan budget deadline in milliseconds."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "complete",
+          "budget_exhausted",
+          "entries_scanned",
+          "large_paths",
+          "unique_large_files",
+          "hardlink_paths_deduplicated",
+          "symlinks_skipped",
+          "mounts_skipped",
+          "pseudo_filesystems_skipped",
+          "errors",
+          "error_samples",
+          "files"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "partial"
+            ]
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "budget_exhausted": {
+            "type": "boolean"
+          },
+          "entries_scanned": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "large_paths": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unique_large_files": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "hardlink_paths_deduplicated": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "symlinks_skipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mounts_skipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pseudo_filesystems_skipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "errors": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "error_samples": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "path",
+                "non_utf8",
+                "logical_bytes",
+                "allocated_bytes",
+                "dev",
+                "ino",
+                "nlink",
+                "uid",
+                "mtime_ns",
+                "observed_paths"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "non_utf8": {
+                  "type": "boolean"
+                },
+                "logical_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "allocated_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "dev": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "ino": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "nlink": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "uid": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "mtime_ns": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "observed_paths": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
           }
         }
       }
