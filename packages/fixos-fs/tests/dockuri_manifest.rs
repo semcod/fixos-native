@@ -324,6 +324,185 @@ impl Drop for TempFixture {
     }
 }
 
+fn assert_schema_closed(schema: &JsonValue, path: &str) {
+    let obj = schema.as_object();
+    assert!(!obj.is_empty(), "{path}: schema must be non-empty");
+    if let Some(any_of) = obj.get("anyOf") {
+        let branches = any_of.as_array();
+        assert!(!branches.is_empty(), "{path}: anyOf must be non-empty");
+        for (idx, branch) in branches.iter().enumerate() {
+            assert_schema_closed(branch, &format!("{path}.anyOf[{idx}]"));
+        }
+        return;
+    }
+    let schema_type = obj
+        .get("type")
+        .unwrap_or_else(|| panic!("{path}: missing type"))
+        .as_str();
+    match schema_type {
+        "object" => {
+            assert!(
+                !obj.get("additionalProperties")
+                    .unwrap_or_else(|| panic!("{path}: missing additionalProperties"))
+                    .as_bool(),
+                "{path}: additionalProperties must be false"
+            );
+            let props = obj
+                .get("properties")
+                .unwrap_or_else(|| panic!("{path}: missing properties"))
+                .as_object();
+            for (k, v) in props {
+                assert_schema_closed(v, &format!("{path}.properties.{k}"));
+            }
+        }
+        "array" => {
+            let items = obj
+                .get("items")
+                .unwrap_or_else(|| panic!("{path}: array schema must declare closed items"));
+            assert_schema_closed(items, &format!("{path}.items"));
+            if let Some(prefix) = obj.get("prefixItems") {
+                for (idx, item) in prefix.as_array().iter().enumerate() {
+                    assert_schema_closed(item, &format!("{path}.prefixItems[{idx}]"));
+                }
+            }
+        }
+        "string" | "integer" | "number" | "boolean" | "null" => {}
+        other => panic!("{path}: unsupported schema type '{other}'"),
+    }
+}
+
+fn validate_against_schema(value: &JsonValue, schema: &JsonValue, path: &str) -> Result<(), String> {
+    let obj = schema.as_object();
+    if let Some(any_of) = obj.get("anyOf") {
+        for branch in any_of.as_array() {
+            if validate_against_schema(value, branch, path).is_ok() {
+                return Ok(());
+            }
+        }
+        return Err(format!("{path}: value matched no anyOf branch"));
+    }
+    let schema_type = obj
+        .get("type")
+        .ok_or_else(|| format!("{path}: missing type"))?
+        .as_str();
+    match schema_type {
+        "boolean" => match value {
+            JsonValue::Bool(_) => Ok(()),
+            other => Err(format!("{path}: expected boolean, got {other:?}")),
+        },
+        "string" => match value {
+            JsonValue::Str(s) => {
+                if let Some(min_len) = obj.get("minLength") {
+                    let min: usize = match min_len {
+                        JsonValue::Num(n) => n.parse().unwrap_or(0),
+                        _ => 0,
+                    };
+                    if s.chars().count() < min {
+                        return Err(format!("{path}: string too short (< {min})"));
+                    }
+                }
+                if let Some(enum_vals) = obj.get("enum") {
+                    if !enum_vals.as_array().iter().any(|v| v.as_str() == s) {
+                        return Err(format!("{path}: string '{s}' not in enum"));
+                    }
+                }
+                Ok(())
+            }
+            other => Err(format!("{path}: expected string, got {other:?}")),
+        },
+        "integer" => match value {
+            JsonValue::Num(n) => {
+                if n.contains('.') || n.contains('e') || n.contains('E') {
+                    return Err(format!("{path}: expected integer, got {n}"));
+                }
+                let parsed: i128 = n.parse().map_err(|_| format!("{path}: invalid int {n}"))?;
+                if let Some(min_v) = obj.get("minimum") {
+                    if let JsonValue::Num(mn) = min_v {
+                        let min: i128 = mn.parse().unwrap_or(0);
+                        if parsed < min {
+                            return Err(format!("{path}: integer {parsed} < minimum {min}"));
+                        }
+                    }
+                }
+                Ok(())
+            }
+            other => Err(format!("{path}: expected integer, got {other:?}")),
+        },
+        "object" => match value {
+            JsonValue::Object(map) => {
+                let props = obj
+                    .get("properties")
+                    .ok_or_else(|| format!("{path}: missing properties"))?
+                    .as_object();
+                if let Some(req) = obj.get("required") {
+                    for r in req.as_array() {
+                        let key = r.as_str();
+                        if !map.contains_key(key) {
+                            return Err(format!("{path}: missing required key '{key}'"));
+                        }
+                    }
+                }
+                if obj.get("additionalProperties").is_some_and(|v| !v.as_bool()) {
+                    for k in map.keys() {
+                        if !props.contains_key(k) {
+                            return Err(format!("{path}: unexpected property '{k}'"));
+                        }
+                    }
+                }
+                for (k, v) in map {
+                    if let Some(prop_schema) = props.get(k) {
+                        validate_against_schema(v, prop_schema, &format!("{path}.{k}"))?;
+                    }
+                }
+                Ok(())
+            }
+            other => Err(format!("{path}: expected object, got {other:?}")),
+        },
+        "array" => match value {
+            JsonValue::Array(items) => {
+                if let Some(JsonValue::Num(n)) = obj.get("minItems") {
+                    let min: usize = n.parse().unwrap_or(0);
+                    if items.len() < min {
+                        return Err(format!("{path}: len {} < minItems {min}", items.len()));
+                    }
+                }
+                if let Some(JsonValue::Num(n)) = obj.get("maxItems") {
+                    let max: usize = n.parse().unwrap_or(usize::MAX);
+                    if items.len() > max {
+                        return Err(format!("{path}: len {} > maxItems {max}", items.len()));
+                    }
+                }
+                let prefix = obj.get("prefixItems").map(|v| v.as_array());
+                let fallback = obj
+                    .get("items")
+                    .ok_or_else(|| format!("{path}: missing items"))?;
+                for (idx, item) in items.iter().enumerate() {
+                    let item_schema = prefix
+                        .and_then(|p| p.get(idx))
+                        .unwrap_or(fallback);
+                    validate_against_schema(item, item_schema, &format!("{path}[{idx}]"))?;
+                }
+                Ok(())
+            }
+            other => Err(format!("{path}: expected array, got {other:?}")),
+        },
+        other => Err(format!("{path}: unsupported schema type '{other}'")),
+    }
+}
+
+fn measurement_to_json(m: &fixos_fs::Measurement) -> JsonValue {
+    let mut map = BTreeMap::new();
+    map.insert("bytes".to_owned(), JsonValue::Num(m.bytes.to_string()));
+    map.insert("entries".to_owned(), JsonValue::Num(m.entries.to_string()));
+    map.insert("mtime_ns".to_owned(), JsonValue::Num(m.mtime_ns.to_string()));
+    map.insert("atime_ns".to_owned(), JsonValue::Num(m.atime_ns.to_string()));
+    map.insert(
+        "errors".to_owned(),
+        JsonValue::Array(m.errors.iter().cloned().map(JsonValue::Str).collect()),
+    );
+    JsonValue::Object(map)
+}
+
 #[test]
 fn manifest_structure_and_closed_schemas() {
     let (root, manifest) = load_manifest();
@@ -397,29 +576,38 @@ fn manifest_structure_and_closed_schemas() {
             "inputSchema must set additionalProperties=false for {op_id}"
         );
         let _props = schema["properties"].as_object();
+
+        let output_schema = op
+            .get("outputSchema")
+            .unwrap_or_else(|| panic!("missing outputSchema for {op_id}"));
+        assert_schema_closed(output_schema, &format!("{op_id}.outputSchema"));
     }
 }
 
 #[test]
 fn runtime_refs_live_invoke_all_six_operations() {
     let (_root, manifest) = load_manifest();
-    let op_ids: BTreeSet<&str> = manifest.as_object()["operations"]
-        .as_array()
-        .iter()
-        .map(|v| v.as_object()["id"].as_str())
-        .collect();
+    let mut output_schemas: BTreeMap<&str, &JsonValue> = BTreeMap::new();
+    for v in manifest.as_object()["operations"].as_array() {
+        let op = v.as_object();
+        output_schemas.insert(op["id"].as_str(), &op["outputSchema"]);
+    }
     for expected_id in EXPECTED_OP_IDS {
         assert!(
-            op_ids.contains(expected_id),
+            output_schemas.contains_key(expected_id),
             "missing operation id in manifest: {expected_id}"
         );
     }
 
     // 1. encode_fixos_json_string
-    assert_eq!(
-        fixos_fs::json_string("a\n\"\\\t"),
-        "\"a\\u000a\\\"\\\\\\u0009\""
-    );
+    let encoded = fixos_fs::json_string("a\n\"\\\t");
+    assert_eq!(encoded, "\"a\\u000a\\\"\\\\\\u0009\"");
+    validate_against_schema(
+        &JsonValue::Str(encoded),
+        output_schemas["encode_fixos_json_string"],
+        "encode_fixos_json_string",
+    )
+    .expect("encode_fixos_json_string outputSchema");
 
     let fixture = TempFixture::new("live");
     let sub_a = fixture.path.join("sub_a");
@@ -445,6 +633,12 @@ fn runtime_refs_live_invoke_all_six_operations() {
     assert!(measured.bytes > 0);
     let measured_full = fixos_fs::measure(&fixture.path, &[]);
     assert!(measured_full.entries > measured.entries);
+    validate_against_schema(
+        &measurement_to_json(&measured),
+        output_schemas["measure_fixos_path"],
+        "measure_fixos_path",
+    )
+    .expect("measure_fixos_path outputSchema");
 
     // 3. measure_fixos_batch
     let batch = fixos_fs::measure_batch(&[&sub_a, &sub_b], &[]);
@@ -452,6 +646,23 @@ fn runtime_refs_live_invoke_all_six_operations() {
     assert!(batch[0].1.errors.is_empty());
     assert!(batch[1].1.errors.is_empty());
     assert!(batch[1].1.bytes > batch[0].1.bytes);
+    let batch_json = JsonValue::Array(
+        batch
+            .iter()
+            .map(|(p, m)| {
+                JsonValue::Array(vec![
+                    JsonValue::Str(p.to_string_lossy().into_owned()),
+                    measurement_to_json(m),
+                ])
+            })
+            .collect(),
+    );
+    validate_against_schema(
+        &batch_json,
+        output_schemas["measure_fixos_batch"],
+        "measure_fixos_batch",
+    )
+    .expect("measure_fixos_batch outputSchema");
 
     // 4. scan_fixos_directory
     let scanned = fixos_fs::scan_dir(&fixture.path, 0, &exclude);
@@ -459,6 +670,36 @@ fn runtime_refs_live_invoke_all_six_operations() {
     assert_eq!(scanned.entries.len(), 2);
     assert_eq!(scanned.entries[0].name, "sub_b");
     assert_eq!(scanned.entries[1].name, "sub_a");
+    let mut scan_map = BTreeMap::new();
+    scan_map.insert(
+        "entries".to_owned(),
+        JsonValue::Array(
+            scanned
+                .entries
+                .iter()
+                .map(|e| {
+                    let mut em = BTreeMap::new();
+                    em.insert("name".to_owned(), JsonValue::Str(e.name.clone()));
+                    em.insert(
+                        "path".to_owned(),
+                        JsonValue::Str(e.path.to_string_lossy().into_owned()),
+                    );
+                    em.insert("measurement".to_owned(), measurement_to_json(&e.measurement));
+                    JsonValue::Object(em)
+                })
+                .collect(),
+        ),
+    );
+    scan_map.insert(
+        "errors".to_owned(),
+        JsonValue::Array(scanned.errors.iter().cloned().map(JsonValue::Str).collect()),
+    );
+    validate_against_schema(
+        &JsonValue::Object(scan_map),
+        output_schemas["scan_fixos_directory"],
+        "scan_fixos_directory",
+    )
+    .expect("scan_fixos_directory outputSchema");
 
     // 5. discover_fixos_projects
     let markers: Vec<OsString> = vec!["Cargo.toml".into()];
@@ -466,6 +707,27 @@ fn runtime_refs_live_invoke_all_six_operations() {
     let discovered = fixos_fs::discover(&fixture.path, 4, &markers, &prune);
     assert!(discovered.errors.is_empty());
     assert_eq!(discovered.roots, vec![sub_a]);
+    let mut disc_map = BTreeMap::new();
+    disc_map.insert(
+        "roots".to_owned(),
+        JsonValue::Array(
+            discovered
+                .roots
+                .iter()
+                .map(|p| JsonValue::Str(p.to_string_lossy().into_owned()))
+                .collect(),
+        ),
+    );
+    disc_map.insert(
+        "errors".to_owned(),
+        JsonValue::Array(discovered.errors.iter().cloned().map(JsonValue::Str).collect()),
+    );
+    validate_against_schema(
+        &JsonValue::Object(disc_map),
+        output_schemas["discover_fixos_projects"],
+        "discover_fixos_projects",
+    )
+    .expect("discover_fixos_projects outputSchema");
 
     // 6. scan_fixos_large_files
     let large = fixos_fs::large_files(&[&fixture.path], 1024, 10, 10_000, 10_000);
@@ -473,4 +735,108 @@ fn runtime_refs_live_invoke_all_six_operations() {
     assert!(large.complete);
     assert_eq!(large.errors, 0);
     assert!(large.files.iter().any(|f| f.path.ends_with("large.bin")));
+    let mut lf_map = BTreeMap::new();
+    lf_map.insert("status".to_owned(), JsonValue::Str(large.status.clone()));
+    lf_map.insert("complete".to_owned(), JsonValue::Bool(large.complete));
+    lf_map.insert(
+        "budget_exhausted".to_owned(),
+        JsonValue::Bool(large.budget_exhausted),
+    );
+    lf_map.insert(
+        "entries_scanned".to_owned(),
+        JsonValue::Num(large.entries_scanned.to_string()),
+    );
+    lf_map.insert(
+        "large_paths".to_owned(),
+        JsonValue::Num(large.large_paths.to_string()),
+    );
+    lf_map.insert(
+        "unique_large_files".to_owned(),
+        JsonValue::Num(large.unique_large_files.to_string()),
+    );
+    lf_map.insert(
+        "hardlink_paths_deduplicated".to_owned(),
+        JsonValue::Num(large.hardlink_paths_deduplicated.to_string()),
+    );
+    lf_map.insert(
+        "symlinks_skipped".to_owned(),
+        JsonValue::Num(large.symlinks_skipped.to_string()),
+    );
+    lf_map.insert(
+        "mounts_skipped".to_owned(),
+        JsonValue::Num(large.mounts_skipped.to_string()),
+    );
+    lf_map.insert(
+        "pseudo_filesystems_skipped".to_owned(),
+        JsonValue::Num(large.pseudo_filesystems_skipped.to_string()),
+    );
+    lf_map.insert("errors".to_owned(), JsonValue::Num(large.errors.to_string()));
+    lf_map.insert(
+        "error_samples".to_owned(),
+        JsonValue::Array(
+            large
+                .error_samples
+                .iter()
+                .map(|(p, c)| JsonValue::Array(vec![JsonValue::Str(p.clone()), JsonValue::Num(c.to_string())]))
+                .collect(),
+        ),
+    );
+    lf_map.insert(
+        "files".to_owned(),
+        JsonValue::Array(
+            large
+                .files
+                .iter()
+                .map(|f| {
+                    let mut fm = BTreeMap::new();
+                    fm.insert("path".to_owned(), JsonValue::Str(f.path.clone()));
+                    fm.insert("non_utf8".to_owned(), JsonValue::Bool(f.non_utf8));
+                    fm.insert("logical_bytes".to_owned(), JsonValue::Num(f.logical_bytes.to_string()));
+                    fm.insert("allocated_bytes".to_owned(), JsonValue::Num(f.allocated_bytes.to_string()));
+                    fm.insert("dev".to_owned(), JsonValue::Num(f.dev.to_string()));
+                    fm.insert("ino".to_owned(), JsonValue::Num(f.ino.to_string()));
+                    fm.insert("nlink".to_owned(), JsonValue::Num(f.nlink.to_string()));
+                    fm.insert("uid".to_owned(), JsonValue::Num(f.uid.to_string()));
+                    fm.insert("mtime_ns".to_owned(), JsonValue::Num(f.mtime_ns.to_string()));
+                    fm.insert(
+                        "observed_paths".to_owned(),
+                        JsonValue::Array(f.observed_paths.iter().cloned().map(JsonValue::Str).collect()),
+                    );
+                    JsonValue::Object(fm)
+                })
+                .collect(),
+        ),
+    );
+    validate_against_schema(
+        &JsonValue::Object(lf_map.clone()),
+        output_schemas["scan_fixos_large_files"],
+        "scan_fixos_large_files",
+    )
+    .expect("scan_fixos_large_files outputSchema");
+
+    // Negative checks: extra property, wrong tuple arity, invalid status enum, wrong type
+    let mut extra_m = measurement_to_json(&measured);
+    if let JsonValue::Object(ref mut m) = extra_m {
+        m.insert("extra".to_owned(), JsonValue::Bool(true));
+    }
+    assert!(validate_against_schema(&extra_m, output_schemas["measure_fixos_path"], "neg_extra").is_err());
+
+    let bad_tuple = JsonValue::Array(vec![JsonValue::Array(vec![JsonValue::Str("/only-one".to_owned())])]);
+    assert!(validate_against_schema(&bad_tuple, output_schemas["measure_fixos_batch"], "neg_arity").is_err());
+
+    let mut bad_status = lf_map;
+    bad_status.insert("status".to_owned(), JsonValue::Str("bogus".to_owned()));
+    assert!(validate_against_schema(
+        &JsonValue::Object(bad_status),
+        output_schemas["scan_fixos_large_files"],
+        "neg_status",
+    )
+    .is_err());
+
+    assert!(validate_against_schema(
+        &JsonValue::Bool(true),
+        output_schemas["encode_fixos_json_string"],
+        "neg_type",
+    )
+    .is_err());
 }
