@@ -1,0 +1,233 @@
+{
+  "schema": "wellmanifest.dockuri/manifest/v1",
+  "app": "semcod-fixos-native",
+  "version": "1.0.0",
+  "repository": "https://github.com/semcod/fixos-native",
+  "authority": "catalog_only_no_execution_grant",
+  "grants_execution_authority": false,
+  "operations": [
+    {
+      "id": "encode_fixos_json_string",
+      "uri": "proc://semcod-fixos-native/encode-json-string/v1",
+      "description": "Encode a UTF-8 string as a JSON string literal with control character escaping.",
+      "effects": [
+        "pure"
+      ],
+      "runtimeRef": "packages/fixos-fs/src/lib.rs:json_string",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "value"
+        ],
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "String value to escape and quote as JSON."
+          }
+        }
+      }
+    },
+    {
+      "id": "measure_fixos_path",
+      "uri": "proc://semcod-fixos-native/measure-path/v1",
+      "description": "Read-only measurement of allocated bytes, entries, timestamps, and errors under a path without following symlinks.",
+      "effects": [
+        "read"
+      ],
+      "runtimeRef": "packages/fixos-fs/src/lib.rs:measure",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Filesystem path to measure read-only."
+          },
+          "exclude": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Optional entry names to exclude from traversal."
+          }
+        }
+      }
+    },
+    {
+      "id": "measure_fixos_batch",
+      "uri": "proc://semcod-fixos-native/measure-batch/v1",
+      "description": "Measure multiple filesystem paths sequentially in read-only mode.",
+      "effects": [
+        "read"
+      ],
+      "runtimeRef": "packages/fixos-fs/src/lib.rs:measure_batch",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "paths"
+        ],
+        "properties": {
+          "paths": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Non-empty list of paths to measure."
+          },
+          "exclude": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Optional entry names to exclude from traversal."
+          }
+        }
+      }
+    },
+    {
+      "id": "scan_fixos_directory",
+      "uri": "proc://semcod-fixos-native/scan-directory/v1",
+      "description": "Scan immediate subdirectories read-only and sort entries meeting min_bytes or carrying errors.",
+      "effects": [
+        "read"
+      ],
+      "runtimeRef": "packages/fixos-fs/src/lib.rs:scan_dir",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dir"
+        ],
+        "properties": {
+          "dir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Parent directory whose immediate subdirectories are scanned."
+          },
+          "min_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Optional minimum allocated byte threshold."
+          },
+          "exclude": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Optional entry names to exclude from traversal."
+          }
+        }
+      }
+    },
+    {
+      "id": "discover_fixos_projects",
+      "uri": "proc://semcod-fixos-native/discover-projects/v1",
+      "description": "Bounded read-only project root discovery matching marker filenames without descending into pruned directories or links.",
+      "effects": [
+        "read"
+      ],
+      "runtimeRef": "packages/fixos-fs/src/lib.rs:discover",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "base",
+          "max_depth",
+          "markers"
+        ],
+        "properties": {
+          "base": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Root directory to search for projects."
+          },
+          "max_depth": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64,
+            "description": "Maximum traversal depth (0..64)."
+          },
+          "markers": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Marker filenames identifying a project root."
+          },
+          "prune": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Optional directory names to skip during traversal."
+          }
+        }
+      }
+    },
+    {
+      "id": "scan_fixos_large_files",
+      "uri": "proc://semcod-fixos-native/scan-large-files/v1",
+      "description": "Bounded read-only inventory of largest regular files without following symlinks or crossing filesystem boundaries.",
+      "effects": [
+        "read"
+      ],
+      "runtimeRef": "packages/fixos-fs/src/lib.rs:large_files",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "roots",
+          "min_bytes",
+          "limit",
+          "max_entries",
+          "timeout_ms"
+        ],
+        "properties": {
+          "roots": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Non-empty list of root directories to scan."
+          },
+          "min_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Strict lower logical byte threshold."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum number of large file entries returned."
+          },
+          "max_entries": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum number of directory entries inspected."
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Scan budget deadline in milliseconds."
+          }
+        }
+      }
+    }
+  ]
+}
